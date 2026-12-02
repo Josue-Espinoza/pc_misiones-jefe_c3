@@ -1,0 +1,3042 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detectives de Pistas Visuales — 1er Grado</title>
+  <style>
+    /* ==========================================================================
+       VARIABLES DE DISEÑO Y PALETA LUMINOSA PARA PROYECTOR (16:9)
+       100% autocontenido, sin fuentes ni librerías externas.
+       ========================================================================== */
+    :root {
+      --bg-top: #EBF5FF;
+      --bg-bottom: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-soft: #F1F5F9;
+      --border: #CBD5E1;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+
+      --primary: #2563EB;
+      --primary-dark: #1D4ED8;
+      --primary-light: #DBEAFE;
+
+      --gold: #F59E0B;
+      --gold-dark: #D97706;
+      --gold-light: #FEF3C7;
+
+      --success: #10B981;
+      --success-dark: #059669;
+      --success-light: #D1FAE5;
+
+      --warm: #F97316;
+      --warm-light: #FFEDD5;
+
+      --purple: #7C3AED;
+      --purple-light: #EDE9FE;
+
+      --danger: #EF4444;
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --radius-pill: 999px;
+
+      --shadow-sm: 0 4px 10px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 10px 25px rgba(15, 23, 42, 0.09);
+      --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
+
+      --font-main: 'Segoe UI', 'Nunito', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      font-family: var(--font-main);
+      color: var(--text-main);
+      background: linear-gradient(160deg, var(--bg-top) 0%, #FFFFFF 45%, var(--bg-bottom) 100%);
+      overflow: hidden;
+    }
+
+    /* Estructura principal adaptable a 100vh sin scroll en proyector */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Lienzo de confeti en primer plano sin bloquear clics */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ==========================================================================
+       BARRA SUPERIOR FIJA Y COMPACTA
+       ========================================================================== */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 2px solid #E2E8F0;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563EB, #38BDF8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
+    }
+
+    .brand-title {
+      font-size: clamp(1rem, 1.45vw, 1.35rem);
+      font-weight: 900;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    /* Pestañas de navegación */
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-soft);
+      padding: 5px;
+      border-radius: var(--radius-pill);
+      border: 1px solid #E2E8F0;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: clamp(0.85rem, 1.15vw, 1.05rem);
+      font-weight: 800;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .nav-tab:hover {
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--primary);
+    }
+
+    .nav-tab.active {
+      background: var(--primary);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32);
+    }
+
+    .nav-tab.tab-license.ready {
+      background: linear-gradient(135deg, #F59E0B, #FBBF24);
+      color: #451A03;
+      animation: gentlePulse 1.8s infinite;
+    }
+
+    .nav-tab.tab-license.active {
+      background: linear-gradient(135deg, #D97706, #F59E0B);
+      color: #FFFFFF;
+      animation: none;
+    }
+
+    /* Controles derechos: Estrellas, Sonido, Pantalla completa */
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .star-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--gold-light);
+      border: 2px solid #FCD34D;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      font-weight: 900;
+      font-size: clamp(0.95rem, 1.2vw, 1.15rem);
+      color: #92400E;
+    }
+
+    .star-bar-track {
+      width: 68px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid #F59E0B;
+    }
+
+    .star-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #F59E0B, #FBBF24);
+      border-radius: 99px;
+      transition: width 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: 2px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.18s ease;
+      font-size: 1.2rem;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn.muted {
+      background: #FEE2E2;
+      border-color: #FCA5A5;
+      color: #B91C1C;
+    }
+
+    /* ==========================================================================
+       CONTENEDOR PRINCIPAL DE FASES
+       ========================================================================== */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      padding: clamp(12px, 1.8vh, 22px) clamp(14px, 2.2vw, 32px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phase {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      animation: fadeSlideIn 0.3s ease;
+    }
+
+    .phase.active {
+      display: flex;
+    }
+
+    /* Botones grandes reutilizables */
+    .btn {
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-weight: 800;
+      font-size: clamp(1rem, 1.4vw, 1.3rem);
+      padding: 14px 26px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.14);
+    }
+
+    .btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.14);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #3B82F6, #2563EB);
+      color: #FFFFFF;
+      box-shadow: 0 6px 0 #1D4ED8;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #FBBF24, #F59E0B);
+      color: #451A03;
+      box-shadow: 0 6px 0 #B45309;
+    }
+    .btn-gold:hover { filter: brightness(1.04); }
+
+    .btn-success {
+      background: linear-gradient(180deg, #34D399, #10B981);
+      color: #FFFFFF;
+      box-shadow: 0 6px 0 #047857;
+    }
+    .btn-success:hover { filter: brightness(1.05); }
+
+    .btn-purple {
+      background: linear-gradient(180deg, #8B5CF6, #7C3AED);
+      color: #FFFFFF;
+      box-shadow: 0 6px 0 #5B21B6;
+    }
+
+    .btn-outline {
+      background: #FFFFFF;
+      color: var(--text-main);
+      border: 3px solid #CBD5E1;
+      box-shadow: 0 4px 0 #CBD5E1;
+    }
+    .btn-outline:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-speak {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 2px solid #93C5FD;
+      border-radius: var(--radius-pill);
+      padding: 8px 16px;
+      font-size: clamp(0.9rem, 1.15vw, 1.08rem);
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .btn-speak:hover {
+      background: #DBEAFE;
+      transform: scale(1.03);
+    }
+    .btn-speak.speaking {
+      background: #2563EB;
+      color: #FFFFFF;
+      border-color: #1D4ED8;
+    }
+
+    /* ==========================================================================
+       FASE 1: CALENTAMIENTO — ADIVINA EL SUPERPODER
+       ========================================================================== */
+    .phase-header {
+      text-align: center;
+      margin-bottom: clamp(10px, 1.6vh, 18px);
+      flex-shrink: 0;
+    }
+
+    .phase-title {
+      font-size: clamp(1.45rem, 2.6vw, 2.35rem);
+      font-weight: 900;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .phase-subtitle {
+      font-size: clamp(1rem, 1.45vw, 1.32rem);
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    /* Cuadrícula de los 10 íconos principales */
+    .warmup-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: clamp(10px, 1.4vw, 18px);
+      align-items: center;
+      align-content: center;
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .warmup-card {
+      background: var(--surface);
+      border: 4px solid #E2E8F0;
+      border-radius: 24px;
+      padding: clamp(10px, 1.4vh, 18px) 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      height: min(215px, 31vh);
+    }
+
+    .warmup-card:hover {
+      transform: translateY(-8px) scale(1.03);
+      border-color: var(--primary);
+      box-shadow: 0 18px 34px rgba(37, 99, 235, 0.18);
+    }
+
+    .warmup-card.explored {
+      border-color: var(--success);
+      background: linear-gradient(180deg, #FFFFFF 75%, #ECFDF5 100%);
+    }
+
+    .warmup-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--success);
+      color: white;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.1rem;
+      box-shadow: 0 3px 8px rgba(16, 185, 129, 0.4);
+    }
+
+    .warmup-card.explored .warmup-badge {
+      display: flex;
+    }
+
+    .warmup-icon-wrap {
+      width: clamp(68px, 7.2vw, 102px);
+      height: clamp(68px, 7.2vw, 102px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .warmup-label {
+      font-size: clamp(0.88rem, 1.15vw, 1.12rem);
+      font-weight: 800;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      padding: 5px 14px;
+      border-radius: var(--radius-pill);
+    }
+
+    .warmup-card.explored .warmup-label {
+      background: var(--success-light);
+      color: #065F46;
+    }
+
+    /* Visor grande centrado para Fase 1 */
+    .warmup-viewer {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      max-width: 1220px;
+      width: 100%;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 4px solid #BFDBFE;
+      border-radius: 32px;
+      box-shadow: var(--shadow-lg);
+      padding: clamp(16px, 2.4vh, 28px) clamp(20px, 2.8vw, 36px);
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .warmup-viewer.open {
+      display: flex;
+    }
+
+    .viewer-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .viewer-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 0.95fr 1.35fr;
+      gap: clamp(18px, 2.8vw, 36px);
+      align-items: center;
+    }
+
+    .viewer-spotlight {
+      background: radial-gradient(circle at center, #EFF6FF 0%, #DBEAFE 100%);
+      border: 3px dashed #93C5FD;
+      border-radius: 28px;
+      height: 100%;
+      max-height: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+      position: relative;
+    }
+
+    .viewer-giant-icon {
+      width: clamp(140px, 16vw, 210px);
+      height: clamp(140px, 16vw, 210px);
+      animation: floatY 3s ease-in-out infinite;
+    }
+
+    .viewer-question-tag {
+      font-size: clamp(1rem, 1.35vw, 1.25rem);
+      font-weight: 800;
+      color: var(--primary-dark);
+      background: #FFFFFF;
+      padding: 8px 20px;
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .viewer-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .reveal-box {
+      border-radius: 24px;
+      padding: clamp(14px, 2vh, 22px);
+      border: 3px solid #E2E8F0;
+      background: #F8FAFC;
+      transition: all 0.3s ease;
+    }
+
+    .reveal-box.revealed-analogy {
+      background: var(--gold-light);
+      border-color: #F59E0B;
+      animation: popIn 0.3s ease;
+    }
+
+    .reveal-box.revealed-power {
+      background: var(--success-light);
+      border-color: #10B981;
+      animation: popIn 0.3s ease;
+    }
+
+    .reveal-content {
+      display: none;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .reveal-box.is-open .reveal-trigger {
+      display: none;
+    }
+
+    .reveal-box.is-open .reveal-content {
+      display: flex;
+    }
+
+    .reveal-mini-art {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .reveal-tag {
+      font-size: 0.9rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .reveal-text {
+      font-size: clamp(1.15rem, 1.75vw, 1.6rem);
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text-main);
+    }
+
+    .viewer-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* ==========================================================================
+       FASE 2: MISIONES DE DETECTIVES
+       ========================================================================== */
+    .missions-wrap {
+      flex: 1;
+      min-height: 0;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(12px, 1.8vh, 20px);
+    }
+
+    .mission-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .mission-dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .m-dot {
+      width: 34px;
+      height: 12px;
+      border-radius: 99px;
+      background: #CBD5E1;
+      transition: all 0.25s ease;
+    }
+
+    .m-dot.current {
+      width: 52px;
+      background: var(--primary);
+    }
+
+    .m-dot.done {
+      background: var(--success);
+    }
+
+    /* Banner de consigna visual */
+    .mission-banner {
+      background: var(--surface);
+      border: 4px solid #93C5FD;
+      border-radius: 28px;
+      padding: clamp(14px, 2vh, 24px) clamp(18px, 2.4vw, 30px);
+      display: flex;
+      align-items: center;
+      gap: clamp(14px, 2vw, 26px);
+      box-shadow: var(--shadow-md);
+      flex-shrink: 0;
+    }
+
+    .mission-scene {
+      width: clamp(84px, 8.5vw, 118px);
+      height: clamp(84px, 8.5vw, 118px);
+      border-radius: 22px;
+      background: linear-gradient(135deg, #EFF6FF, #E0F2FE);
+      border: 2px solid #BAE6FD;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mission-prompt-area {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mission-badge-num {
+      display: inline-block;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      font-weight: 900;
+      font-size: clamp(0.85rem, 1.05vw, 1rem);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 6px;
+    }
+
+    .mission-question {
+      font-size: clamp(1.25rem, 2.2vw, 1.95rem);
+      font-weight: 900;
+      line-height: 1.22;
+      color: var(--text-main);
+    }
+
+    /* 4 tarjetas gigantes de opciones */
+    .options-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: clamp(12px, 1.8vw, 24px);
+      align-items: stretch;
+    }
+
+    .option-card {
+      background: var(--surface);
+      border: 4px solid #CBD5E1;
+      border-radius: 28px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 8px 0 #CBD5E1, var(--shadow-md);
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .option-card:hover:not(.locked) {
+      transform: translateY(-6px);
+      border-color: var(--primary);
+      box-shadow: 0 12px 0 #93C5FD, var(--shadow-lg);
+    }
+
+    .option-card:active:not(.locked) {
+      transform: translateY(2px);
+    }
+
+    .key-hint {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+      border: 2px solid #CBD5E1;
+      color: var(--text-muted);
+      font-weight: 900;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .option-svg-box {
+      width: clamp(96px, 11vw, 150px);
+      height: clamp(96px, 11vw, 150px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s ease;
+    }
+
+    .option-card:hover:not(.locked) .option-svg-box {
+      transform: scale(1.08);
+    }
+
+    .option-card.correct {
+      background: linear-gradient(180deg, #ECFDF5, #D1FAE5);
+      border-color: var(--success);
+      box-shadow: 0 8px 0 #059669, 0 16px 32px rgba(16, 185, 129, 0.3);
+      animation: bounceWin 0.55s ease;
+    }
+
+    .option-card.correct .key-hint {
+      background: var(--success);
+      border-color: var(--success-dark);
+      color: #FFFFFF;
+    }
+
+    .option-card.dimmed {
+      opacity: 0.45;
+      transform: scale(0.96);
+    }
+
+    .option-card.wiggle {
+      animation: gentleWiggle 0.45s ease;
+      border-color: var(--gold);
+      background: #FFFBEB;
+    }
+
+    /* Franja inferior de retroalimentación */
+    .feedback-bar {
+      min-height: 76px;
+      border-radius: 22px;
+      padding: 12px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 2px dashed #CBD5E1;
+      flex-shrink: 0;
+      transition: all 0.25s ease;
+    }
+
+    .feedback-bar.is-hint {
+      background: #FFFBEB;
+      border: 3px solid #F59E0B;
+      color: #92400E;
+    }
+
+    .feedback-bar.is-success {
+      background: #ECFDF5;
+      border: 3px solid #10B981;
+      color: #065F46;
+    }
+
+    .feedback-msg {
+      font-size: clamp(1.05rem, 1.55vw, 1.4rem);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* ==========================================================================
+       FASE 3: EL ÍCONO MISTERIOSO (SIMULADOR DE ESCRITORIO WINDOWS)
+       ========================================================================== */
+    .sim-layout {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .sim-mission-bar {
+      background: var(--surface);
+      border: 3px solid #93C5FD;
+      border-radius: 22px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .sim-prompt-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .sim-tag {
+      background: linear-gradient(135deg, #7C3AED, #6366F1);
+      color: #FFFFFF;
+      font-weight: 900;
+      font-size: clamp(0.85rem, 1.05vw, 1rem);
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    .sim-prompt-text {
+      font-size: clamp(1.1rem, 1.75vw, 1.55rem);
+      font-weight: 900;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .sim-mode-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #FEF3C7;
+      border: 2px solid #F59E0B;
+      color: #92400E;
+      font-weight: 800;
+      font-size: 0.92rem;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    /* Marco realista del monitor con Escritorio de Windows */
+    .win-desktop-frame {
+      flex: 1;
+      min-height: 0;
+      border-radius: 24px;
+      border: 6px solid #1E293B;
+      box-shadow: var(--shadow-lg);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      /* Fondo estilo Windows 11 Bloom luminoso y amigable */
+      background:
+        radial-gradient(circle at 68% 45%, rgba(56, 189, 248, 0.85) 0%, rgba(37, 99, 235, 0.35) 38%, transparent 65%),
+        radial-gradient(circle at 48% 55%, rgba(147, 197, 253, 0.75) 0%, rgba(59, 130, 246, 0.25) 36%, transparent 62%),
+        radial-gradient(circle at 22% 80%, rgba(14, 165, 233, 0.65) 0%, transparent 55%),
+        linear-gradient(135deg, #0F3B82 0%, #1D63D8 48%, #0EA5E9 100%);
+    }
+
+    /* Decoración orgánica tipo Windows Bloom en SVG de fondo */
+    .bloom-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.4;
+    }
+
+    /* Área del escritorio donde viven los íconos y ventanas simuladas */
+    .win-desktop-area {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      padding: 20px 24px;
+    }
+
+    .desktop-icons-col {
+      display: grid;
+      grid-template-columns: repeat(2, 118px);
+      gap: 12px 14px;
+      width: max-content;
+      position: relative;
+      z-index: 5;
+    }
+
+    .desktop-icon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 8px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      background: rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.42);
+      border-color: #FDE047;
+      box-shadow: 0 0 26px rgba(254, 240, 138, 0.9);
+      transform: scale(1.08);
+    }
+
+    .desktop-icon-svg {
+      width: clamp(54px, 5.5vw, 70px);
+      height: clamp(54px, 5.5vw, 70px);
+      filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));
+    }
+
+    .desktop-icon-name {
+      color: #FFFFFF;
+      background: rgba(15, 23, 42, 0.72);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    /* Dibujo/insecto diminuto en el escritorio para el reto de Lupa (Zoom) */
+    .tiny-bug-spot {
+      position: absolute;
+      right: 14%;
+      top: 42%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 12;
+      transition: transform 0.75s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease, background 0.4s ease;
+      padding: 8px;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .tiny-bug-spot.highlight-hint {
+      animation: gentlePulse 1.6s infinite;
+      background: rgba(254, 240, 138, 0.28);
+      box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.75);
+    }
+
+    .tiny-bug-spot.zoomed {
+      transform: scale(4.2);
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #3B82F6;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.45), 0 0 0 4px rgba(147, 197, 253, 0.85);
+      z-index: 28;
+      animation: none;
+    }
+
+    .tiny-bug-caption {
+      position: absolute;
+      right: 9%;
+      top: calc(42% + 54px);
+      background: rgba(15, 23, 42, 0.78);
+      color: #FEF08A;
+      font-weight: 800;
+      font-size: 0.9rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      z-index: 11;
+      transition: opacity 0.3s ease;
+    }
+
+    /* Toast flotante de pistas o éxito sobre el escritorio */
+    .desktop-toast {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      max-width: 470px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 3px solid #F59E0B;
+      border-radius: 20px;
+      padding: 14px 20px;
+      box-shadow: var(--shadow-lg);
+      display: none;
+      align-items: center;
+      gap: 14px;
+      z-index: 40;
+      animation: popIn 0.25s ease;
+    }
+
+    .desktop-toast.show {
+      display: flex;
+    }
+
+    .desktop-toast.toast-win {
+      border-color: #10B981;
+      background: #ECFDF5;
+    }
+
+    .desktop-toast-text {
+      font-size: clamp(0.98rem, 1.3vw, 1.2rem);
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    /* Ventanas/Flyouts interactivos simulados al acertar */
+    .win-flyout {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border: 3px solid rgba(255, 255, 255, 0.95);
+      border-radius: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      padding: 20px;
+      z-index: 30;
+      display: none;
+      animation: flyoutUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .win-flyout.open {
+      display: block;
+    }
+
+    /* Flyout 1: Volumen */
+    #flyout-speaker {
+      bottom: 16px;
+      right: 16px;
+      width: min(360px, 90%);
+    }
+
+    .volume-track {
+      width: 100%;
+      height: 16px;
+      background: #E2E8F0;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 14px 0 10px;
+      border: 2px solid #CBD5E1;
+    }
+
+    .volume-fill {
+      height: 100%;
+      width: 95%;
+      background: linear-gradient(90deg, #3B82F6, #10B981);
+      border-radius: 99px;
+    }
+
+    /* Flyout 2: Barra flotante real de Lupa (Zoom - 200% +) */
+    #flyout-magnifier {
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(390px, 90%);
+      padding: 14px 18px;
+      animation: popIn 0.3s ease;
+    }
+
+    .mag-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .mag-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #EFF6FF;
+      border: 2px solid #93C5FD;
+      border-radius: 14px;
+      padding: 6px 10px;
+    }
+
+    .mag-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 10px;
+      background: #2563EB;
+      color: #FFFFFF;
+      font-size: 1.25rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mag-btn:hover {
+      background: #1D4ED8;
+    }
+
+    .mag-pct {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #1E3A8A;
+      min-width: 58px;
+      text-align: center;
+    }
+
+    /* Flyout 3: Configuración (Engranaje) */
+    #flyout-settings {
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(400px, 90%);
+      animation: popInCenter 0.3s ease;
+    }
+
+    /* Flyout 4: Menú Inicio ("La puerta del Jefe") */
+    #flyout-start {
+      bottom: 16px;
+      left: 16px;
+      width: min(410px, 90%);
+    }
+
+    .start-search-pill {
+      margin-top: 10px;
+      background: #EFF6FF;
+      border: 2px solid #93C5FD;
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #1E3A8A;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .start-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .start-tile {
+      background: #F1F5F9;
+      border: 2px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: var(--text-main);
+      text-align: center;
+    }
+
+    .win-window-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #E2E8F0;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .mini-close-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 10px;
+      background: #EF4444;
+      color: white;
+      font-weight: 900;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: #F8FAFC;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      font-weight: 800;
+    }
+
+    .toggle-pill {
+      width: 48px;
+      height: 26px;
+      border-radius: 99px;
+      background: #10B981;
+      position: relative;
+    }
+    .toggle-pill::after {
+      content: '';
+      position: absolute;
+      right: 3px;
+      top: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: white;
+    }
+
+    /* Barra de tareas de Windows (Modo Claro de alto contraste para proyector) */
+    .win-taskbar {
+      height: clamp(68px, 9vh, 80px);
+      background: rgba(248, 250, 252, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 3px solid #CBD5E1;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 25;
+      box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.22);
+    }
+
+    .taskbar-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(8px, 1.2vw, 16px);
+    }
+
+    .taskbar-divider {
+      width: 2px;
+      height: 38px;
+      background: #CBD5E1;
+      border-radius: 2px;
+      margin: 0 4px;
+    }
+
+    .taskbar-btn {
+      width: clamp(54px, 4.8vw, 62px);
+      height: clamp(54px, 4.8vw, 62px);
+      border-radius: 16px;
+      border: 2.5px solid #CBD5E1;
+      background: #FFFFFF;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Resaltado especial para el Botón Inicio ("La Puerta del Jefe") */
+    #tb-start {
+      border-color: #60A5FA;
+      background: #EFF6FF;
+    }
+
+    /* Resaltado luminoso "Estaciona la flecha" para que se vea desde atrás del salón */
+    .taskbar-btn:hover {
+      background: #FEF9C3;
+      border-color: #F59E0B;
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.55), 0 8px 18px rgba(15, 23, 42, 0.22);
+      transform: translateY(-6px) scale(1.14);
+    }
+
+    .taskbar-btn.solved-pulse::after {
+      content: '✓';
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #10B981;
+      color: white;
+      font-size: 0.82rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.45);
+    }
+
+    .taskbar-btn svg {
+      width: 40px;
+      height: 40px;
+    }
+
+    .tray-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #E2E8F0;
+      padding: 6px 12px;
+      border-radius: 18px;
+      border: 2px solid #CBD5E1;
+    }
+
+    .tray-clock {
+      color: #0F172A;
+      font-weight: 900;
+      font-size: 0.96rem;
+      text-align: right;
+      line-height: 1.15;
+      padding-left: 10px;
+      border-left: 2px solid #CBD5E1;
+    }
+
+    /* ==========================================================================
+       PANTALLA FINAL: LICENCIA DE NAVEGANTE VISUAL
+       ========================================================================== */
+    .license-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .license-card {
+      width: 100%;
+      background: linear-gradient(145deg, #FFFFFF 0%, #FFFBEB 60%, #FEF3C7 100%);
+      border: 6px solid #F59E0B;
+      border-radius: 34px;
+      padding: clamp(20px, 3vh, 36px) clamp(24px, 3.6vw, 48px);
+      box-shadow: 0 22px 50px rgba(217, 119, 6, 0.22), inset 0 0 0 6px #FFFFFF;
+      position: relative;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .license-ribbon {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(90deg, #1D4ED8, #2563EB, #0EA5E9);
+      color: #FFFFFF;
+      font-size: clamp(0.95rem, 1.35vw, 1.25rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 8px 26px;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+      margin-bottom: 12px;
+    }
+
+    .license-heading {
+      font-size: clamp(1.8rem, 3.4vw, 3rem);
+      font-weight: 900;
+      color: #0F172A;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .license-group {
+      font-size: clamp(1.15rem, 1.9vw, 1.65rem);
+      font-weight: 800;
+      color: #1D4ED8;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .group-input {
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 900;
+      color: #1D4ED8;
+      background: rgba(255, 255, 255, 0.72);
+      border: 2px dashed #93C5FD;
+      border-radius: 12px;
+      padding: 2px 12px;
+      width: 110px;
+      text-align: center;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .group-input:hover, .group-input:focus {
+      background: #FFFFFF;
+      border-style: solid;
+      border-color: #2563EB;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+
+    .license-stars-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 10px 0 18px;
+      flex-wrap: wrap;
+    }
+
+    .license-score-badge {
+      background: #FFFFFF;
+      border: 3px solid #F59E0B;
+      border-radius: 22px;
+      padding: 10px 24px;
+      font-size: clamp(1.25rem, 2vw, 1.75rem);
+      font-weight: 900;
+      color: #92400E;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .license-icons-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 1.2vw, 16px);
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid #FDE68A;
+      border-radius: 20px;
+      padding: 12px 18px;
+      margin: 0 auto;
+      flex-wrap: wrap;
+    }
+
+    .license-mini-icon {
+      width: clamp(36px, 3.6vw, 48px);
+      height: clamp(36px, 3.6vw, 48px);
+    }
+
+    /* Sello animado de APROBADO */
+    .approved-stamp {
+      position: absolute;
+      right: clamp(18px, 3vw, 42px);
+      top: clamp(24px, 4vh, 42px);
+      border: 5px solid #059669;
+      color: #059669;
+      background: rgba(236, 253, 245, 0.92);
+      border-radius: 18px;
+      padding: 8px 18px;
+      font-size: clamp(1rem, 1.6vw, 1.45rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      transform: rotate(12deg);
+      box-shadow: 0 6px 14px rgba(5, 150, 105, 0.2);
+      animation: stampSlam 0.65s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+
+    .license-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    /* ==========================================================================
+       ANIMACIONES
+       ========================================================================== */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes popInCenter {
+      from { opacity: 0; transform: translate(-50%, -44%) scale(0.9); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+
+    @keyframes flyoutUp {
+      from { opacity: 0; transform: translateY(20px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-9px); }
+    }
+
+    @keyframes gentleWiggle {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-2deg); }
+      45% { transform: translateX(8px) rotate(2deg); }
+      70% { transform: translateX(-5px); }
+    }
+
+    @keyframes bounceWin {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.08); }
+      70% { transform: scale(0.97); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+    }
+
+    @keyframes stampSlam {
+      0% { opacity: 0; transform: scale(2.4) rotate(-8deg); }
+      70% { opacity: 1; transform: scale(0.92) rotate(14deg); }
+      100% { opacity: 1; transform: scale(1) rotate(12deg); }
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .spin-gear {
+      animation: spinSlow 6s linear infinite;
+    }
+
+    /* ==========================================================================
+       RESPONSIVIDAD PARA PANTALLAS MEDIANAS / TABLETAS
+       ========================================================================== */
+    @media (max-width: 960px) {
+      .brand-title { display: none; }
+      .warmup-grid { grid-template-columns: repeat(2, 1fr); overflow-y: auto; }
+      .viewer-body { grid-template-columns: 1fr; overflow-y: auto; }
+      .options-grid { grid-template-columns: repeat(2, 1fr); }
+      .sim-mode-pill { display: none; }
+      .approved-stamp { position: static; display: inline-block; margin-bottom: 10px; transform: rotate(3deg); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="app-shell">
+    <!-- ======================================================================
+         BARRA SUPERIOR DE NAVEGACIÓN Y CONTROLES DEL DOCENTE
+         ====================================================================== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="28" height="28">
+            <circle cx="28" cy="28" r="16" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="5"/>
+            <line x1="40" y1="40" x2="56" y2="56" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+            <line x1="28" y1="20" x2="28" y2="36" stroke="#2563EB" stroke-width="4.5" stroke-linecap="round"/>
+            <line x1="20" y1="28" x2="36" y2="28" stroke="#2563EB" stroke-width="4.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="brand-title">Detectives de Pistas Visuales</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Fases de la clase">
+        <button class="nav-tab active" data-phase="phase1" onclick="switchPhase('phase1')">
+          <span>🔍</span><span>1. Calentamiento</span>
+        </button>
+        <button class="nav-tab" data-phase="phase2" onclick="switchPhase('phase2')">
+          <span>🎯</span><span>2. Misiones</span>
+        </button>
+        <button class="nav-tab" data-phase="phase3" onclick="switchPhase('phase3')">
+          <span>🖥️</span><span>3. Escritorio Misterioso</span>
+        </button>
+        <button class="nav-tab tab-license" id="tab-license" data-phase="phase4" onclick="switchPhase('phase4')">
+          <span>🏅</span><span>Licencia</span>
+        </button>
+      </nav>
+
+      <div class="top-controls">
+        <div class="star-pill" title="Estrellas ganadas por el grupo">
+          <span>⭐</span>
+          <span id="star-count-text">0 / 10</span>
+          <div class="star-bar-track">
+            <div class="star-bar-fill" id="star-bar-fill"></div>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-sound" onclick="toggleSound()" title="Activar o silenciar efectos de sonido" aria-label="Sonido">🔊</button>
+        <button class="icon-btn" onclick="toggleFullscreen()" title="Pantalla completa para proyector" aria-label="Pantalla completa">⛶</button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         ÁREA PRINCIPAL DE FASES
+         ====================================================================== -->
+    <main class="workspace">
+
+      <!-- ====================================================================
+           FASE 1: CALENTAMIENTO — ADIVINA EL SUPERPODER
+           ==================================================================== -->
+      <section id="phase1" class="phase active" aria-label="Calentamiento">
+        <div class="phase-header" id="warmup-header">
+          <h1 class="phase-title">🕵️‍♂️ Calentamiento: Adivina el Superpoder</h1>
+          <p class="phase-subtitle">Haz clic en un dibujo para verlo gigante y descubrir a qué objeto real se parece.</p>
+        </div>
+
+        <div class="warmup-grid" id="warmup-grid"></div>
+
+        <!-- Visor grande paso a paso controlado por el docente -->
+        <div class="warmup-viewer" id="warmup-viewer">
+          <div class="viewer-top-bar">
+            <button class="btn btn-outline" style="padding: 10px 18px;" onclick="closeWarmupViewer()">
+              ← Volver a los dibujos
+            </button>
+            <div style="font-weight: 900; font-size: 1.15rem; color: var(--primary-dark);" id="viewer-counter">
+              Dibujo 1 de 10
+            </div>
+            <button class="btn-speak" id="btn-speak-warmup" onclick="speakWarmupCurrent()">
+              🔊 Escuchar pista
+            </button>
+          </div>
+
+          <div class="viewer-body">
+            <div class="viewer-spotlight">
+              <div class="viewer-giant-icon" id="viewer-icon-container"></div>
+              <div class="viewer-question-tag">🤔 ¿Para qué servirá este dibujo?</div>
+            </div>
+
+            <div class="viewer-controls">
+              <!-- Botón revelador 1: Analogía real -->
+              <div class="reveal-box" id="box-analogy">
+                <div class="reveal-trigger">
+                  <button class="btn btn-gold" style="width: 100%;" onclick="revealAnalogy()">
+                    🔍 ¿A qué objeto real se parece?
+                  </button>
+                </div>
+                <div class="reveal-content">
+                  <div class="reveal-mini-art" id="analogy-art"></div>
+                  <div>
+                    <div class="reveal-tag" style="color: #B45309;">Pista del mundo real</div>
+                    <div class="reveal-text" id="analogy-text"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Botón revelador 2: Superpoder -->
+              <div class="reveal-box" id="box-power">
+                <div class="reveal-trigger">
+                  <button class="btn btn-success" style="width: 100%;" onclick="revealPower()">
+                    ✨ ¡Revelar Superpoder!
+                  </button>
+                </div>
+                <div class="reveal-content">
+                  <div class="reveal-mini-art">
+                    <svg viewBox="0 0 64 64" width="46" height="46">
+                      <polygon points="32,6 39,22 57,24 44,36 47,54 32,45 17,54 20,36 7,24 25,22" fill="#FBBF24" stroke="#D97706" stroke-width="3" stroke-linejoin="round"/>
+                      <circle cx="32" cy="32" r="5" fill="#FEF3C7"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="reveal-tag" style="color: #047857;">Superpoder en la compu</div>
+                    <div class="reveal-text" id="power-text"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="viewer-footer">
+            <button class="btn btn-outline" style="padding: 10px 20px;" onclick="stepWarmup(-1)">
+              ◀ Anterior
+            </button>
+            <button class="btn btn-primary" id="btn-warmup-next" style="padding: 10px 24px;" onclick="stepWarmup(1)">
+              Siguiente dibujo ▶
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           FASE 2: MISIONES DE DETECTIVES
+           ==================================================================== -->
+      <section id="phase2" class="phase" aria-label="Misiones de Detectives">
+        <div class="missions-wrap">
+          <div class="mission-meta">
+            <div class="mission-dots" id="mission-dots"></div>
+            <div style="font-size: 0.95rem; font-weight: 800; color: var(--text-muted);">
+              Teclado del profe: teclas <strong>1, 2, 3, 4</strong> y <strong>Enter</strong>
+            </div>
+          </div>
+
+          <div class="mission-banner">
+            <div class="mission-scene" id="mission-scene"></div>
+            <div class="mission-prompt-area">
+              <div class="mission-badge-num" id="mission-badge-num">MISIÓN 1 DE 6</div>
+              <div class="mission-question" id="mission-question"></div>
+            </div>
+            <button class="btn-speak" id="btn-speak-mission" onclick="speakMission()">
+              🔊 Escuchar
+            </button>
+          </div>
+
+          <div class="options-grid" id="options-grid"></div>
+
+          <div class="feedback-bar" id="mission-feedback">
+            <div class="feedback-msg" id="mission-feedback-msg">
+              <span>🕵️‍♂️</span>
+              <span>Observen bien los 4 dibujos y elijan la pista correcta.</span>
+            </div>
+            <div id="mission-next-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           FASE 3: EL ÍCONO MISTERIOSO — SIMULADOR DE ESCRITORIO WINDOWS
+           ==================================================================== -->
+      <section id="phase3" class="phase" aria-label="Escritorio Misterioso">
+        <div class="sim-layout">
+          <!-- Consigna superior del simulador -->
+          <div class="sim-mission-bar">
+            <div class="sim-prompt-left">
+              <span class="sim-tag" id="sim-step-tag">RETO 1 DE 4</span>
+              <div class="sim-prompt-text" id="sim-prompt-text"></div>
+            </div>
+            <div class="sim-mode-pill" title="Pasa la flecha por encima para resaltar cada dibujo">
+              <span>🖱️</span>
+              <span>Estaciona la flecha</span>
+            </div>
+            <button class="btn-speak" id="btn-speak-sim" onclick="speakSimChallenge()">
+              🔊 Escuchar
+            </button>
+            <button class="btn btn-success" id="btn-sim-next" style="display:none; padding: 10px 20px;" onclick="nextSimChallenge()">
+              Siguiente Reto →
+            </button>
+          </div>
+
+          <!-- Simulador de Escritorio de Windows -->
+          <div class="win-desktop-frame">
+            <!-- Ondas suaves decorativas estilo Windows -->
+            <svg class="bloom-bg" viewBox="0 0 1200 650" preserveAspectRatio="none">
+              <path d="M200,520 C360,220 680,140 880,310 C1020,430 780,620 520,560 C340,520 140,620 200,520 Z" fill="#60A5FA"/>
+              <path d="M460,460 C560,240 860,200 980,380 C1060,500 840,600 660,530 C520,480 420,540 460,460 Z" fill="#93C5FD"/>
+            </svg>
+
+            <div class="win-desktop-area" id="win-desktop-area">
+              <!-- Íconos clásicos en el escritorio (incluye app Lupa con '+') -->
+              <div class="desktop-icons-col">
+                <button class="desktop-icon" data-icon="recycle" onclick="handleSimClick('recycle')">
+                  <div class="desktop-icon-svg" id="desk-svg-recycle"></div>
+                  <span class="desktop-icon-name">Papelera</span>
+                </button>
+                <button class="desktop-icon" data-icon="folder" onclick="handleSimClick('folder')">
+                  <div class="desktop-icon-svg" id="desk-svg-folder"></div>
+                  <span class="desktop-icon-name">Mis Tareas</span>
+                </button>
+                <button class="desktop-icon" data-icon="paint" onclick="handleSimClick('paint')">
+                  <div class="desktop-icon-svg" id="desk-svg-paint"></div>
+                  <span class="desktop-icon-name">Paint</span>
+                </button>
+                <button class="desktop-icon" data-icon="calculator" onclick="handleSimClick('calculator')">
+                  <div class="desktop-icon-svg" id="desk-svg-calculator"></div>
+                  <span class="desktop-icon-name">Calculadora</span>
+                </button>
+                <button class="desktop-icon" data-icon="magnifier" onclick="handleSimClick('magnifier')">
+                  <div class="desktop-icon-svg" id="desk-svg-magnifier"></div>
+                  <span class="desktop-icon-name">Lupa (Zoom)</span>
+                </button>
+              </div>
+
+              <!-- Insecto diminuto en la esquina del escritorio para el reto de Lupa Zoom -->
+              <div class="tiny-bug-spot" id="tiny-bug-spot" title="Dibujo diminuto">
+                <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+                  <!-- Catarina / mariquita súper detallada que se luce al hacer ZOOM -->
+                  <ellipse cx="24" cy="27" rx="13" ry="15" fill="#EF4444" stroke="#7F1D1D" stroke-width="2.2"/>
+                  <path d="M13 18 C13 11 35 11 35 18 Z" fill="#1E293B"/>
+                  <line x1="24" y1="16" x2="24" y2="42" stroke="#1E293B" stroke-width="2.2"/>
+                  <circle cx="18" cy="24" r="2.6" fill="#1E293B"/>
+                  <circle cx="30" cy="24" r="2.6" fill="#1E293B"/>
+                  <circle cx="17" cy="33" r="2.3" fill="#1E293B"/>
+                  <circle cx="31" cy="33" r="2.3" fill="#1E293B"/>
+                  <circle cx="20" cy="14" r="1.6" fill="#FFFFFF"/>
+                  <circle cx="28" cy="14" r="1.6" fill="#FFFFFF"/>
+                  <path d="M19 11 Q15 6 12 8 M29 11 Q33 6 36 8" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="tiny-bug-caption" id="tiny-bug-caption">¿Qué hay aquí tan chiquito?</div>
+
+              <!-- Toast de pista o felicitación dentro del escritorio -->
+              <div class="desktop-toast" id="desktop-toast">
+                <span style="font-size: 2rem;" id="desktop-toast-emoji">💡</span>
+                <div class="desktop-toast-text" id="desktop-toast-text"></div>
+              </div>
+
+              <!-- FLYOUT 1: Control de Volumen (Bocina) -->
+              <div class="win-flyout" id="flyout-speaker">
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                  <div style="display:flex; align-items:center; gap:10px; font-weight:900; font-size:1.15rem;">
+                    <span id="flyout-speaker-svg" style="width:32px; height:32px; display:inline-block;"></span>
+                    <span>Volumen de la Compu</span>
+                  </div>
+                  <span id="volume-percent" style="font-weight:900; color:#2563EB; font-size:1.2rem;">95%</span>
+                </div>
+                <div class="volume-track">
+                  <div class="volume-fill" id="volume-fill"></div>
+                </div>
+                <div style="font-size:0.95rem; font-weight:700; color:#059669;" id="volume-caption">
+                  🎵 ¡Bajando el sonido a un volumen cómodo!
+                </div>
+              </div>
+
+              <!-- FLYOUT 2: Barra flotante de Lupa / Zoom (- 200% +) -->
+              <div class="win-flyout" id="flyout-magnifier">
+                <div class="mag-bar">
+                  <div style="display:flex; align-items:center; gap:8px; font-weight:900; font-size:1.05rem; color:#1E3A8A;">
+                    <span id="flyout-mag-svg" style="width:28px; height:28px; display:inline-block;"></span>
+                    <span>Lupa</span>
+                  </div>
+                  <div class="mag-controls">
+                    <button class="mag-btn" onclick="adjustZoom(-50)" title="Alejar zoom">−</button>
+                    <span class="mag-pct" id="mag-pct-text">200%</span>
+                    <button class="mag-btn" onclick="adjustZoom(50)" title="Acercar zoom">+</button>
+                  </div>
+                  <button class="mini-close-btn" onclick="closeAllFlyouts()" title="Cerrar Lupa">✕</button>
+                </div>
+              </div>
+
+              <!-- FLYOUT 3: Configuración (Engranaje) -->
+              <div class="win-flyout" id="flyout-settings">
+                <div class="win-window-bar">
+                  <div style="display:flex; align-items:center; gap:10px; font-weight:900; font-size:1.15rem;">
+                    <span class="spin-gear" id="flyout-gear-svg" style="width:30px; height:30px; display:inline-block;"></span>
+                    <span>Configuración de la Compu</span>
+                  </div>
+                  <button class="mini-close-btn" onclick="closeAllFlyouts()" title="Cerrar ventana">✕</button>
+                </div>
+                <div class="setting-row">
+                  <span>💡 Brillo de pantalla</span>
+                  <div class="toggle-pill"></div>
+                </div>
+                <div class="setting-row">
+                  <span>🔊 Sonido del salón</span>
+                  <div class="toggle-pill"></div>
+                </div>
+                <div class="setting-row">
+                  <span>🌐 Conexión Wi-Fi</span>
+                  <div class="toggle-pill"></div>
+                </div>
+              </div>
+
+              <!-- FLYOUT 4: Menú Inicio ("La Puerta del Jefe") -->
+              <div class="win-flyout" id="flyout-start">
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                  <div style="font-weight:900; font-size:1.15rem; color:#1D4ED8;">🚪 La Puerta del Jefe (Inicio)</div>
+                  <button class="mini-close-btn" onclick="closeAllFlyouts()" title="Cerrar">✕</button>
+                </div>
+                <div class="start-search-pill">
+                  <span>✨</span>
+                  <span>¡Aquí buscamos TODO: tareas, imágenes y programas!</span>
+                </div>
+                <div class="start-grid" id="start-menu-grid"></div>
+              </div>
+            </div>
+
+            <!-- Barra de Tareas realista con íconos grandes -->
+            <div class="win-taskbar">
+              <div class="taskbar-group">
+                <button class="taskbar-btn" id="tb-start" data-icon="start" onclick="handleSimClick('start')" title="La Puerta del Jefe (Inicio)"></button>
+                <div class="taskbar-divider"></div>
+                <button class="taskbar-btn" id="tb-folder" data-icon="folder" onclick="handleSimClick('folder')" title="Carpeta"></button>
+                <button class="taskbar-btn" id="tb-paint" data-icon="paint" onclick="handleSimClick('paint')" title="Paint"></button>
+                <button class="taskbar-btn" id="tb-magnifier" data-icon="magnifier" onclick="handleSimClick('magnifier')" title="Lupa (Zoom)"></button>
+              </div>
+
+              <!-- Área de notificaciones derecha: Wi-Fi, Bocina, Engranaje y Hora -->
+              <div class="tray-group">
+                <button class="taskbar-btn" id="tb-wifi" data-icon="wifi" onclick="handleSimClick('wifi')" title="Wi-Fi / Internet"></button>
+                <button class="taskbar-btn" id="tb-speaker" data-icon="speaker" onclick="handleSimClick('speaker')" title="Volumen / Sonido"></button>
+                <button class="taskbar-btn" id="tb-settings" data-icon="settings" onclick="handleSimClick('settings')" title="Configuración / Ajustes"></button>
+                <div class="tray-clock">
+                  <div>10:30</div>
+                  <div style="font-size:0.75rem; opacity:0.85;">1° Grado</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           PANTALLA FINAL: LICENCIA DE NAVEGANTE VISUAL
+           ==================================================================== -->
+      <section id="phase4" class="phase" aria-label="Licencia de Navegante Visual">
+        <div class="license-stage">
+          <div class="license-card">
+            <div class="approved-stamp">✓ APROBADO</div>
+
+            <div class="license-ribbon">
+              <span>🏅</span>
+              <span>Licencia Oficial de Navegante Visual</span>
+              <span>🏅</span>
+            </div>
+
+            <h1 class="license-heading">¡Felicidades, Grandes Detectives!</h1>
+            <div class="license-group">
+              <span>Grupo</span>
+              <input type="text" class="group-input" id="group-name-input" value="1° A" maxlength="14" aria-label="Nombre del grupo" title="Haz clic para escribir tu grupo">
+              <span>— Expertos en Pistas Visuales</span>
+            </div>
+
+            <div class="license-stars-row">
+              <div class="license-score-badge">
+                <span>⭐</span>
+                <span id="license-star-summary">0 de 10 Estrellas Ganadas</span>
+              </div>
+            </div>
+
+            <div style="font-size: clamp(1rem, 1.35vw, 1.25rem); font-weight: 700; color: var(--text-muted); margin-bottom: 14px;">
+              Ahora saben descubrir para qué sirve cada dibujo de la computadora mirando a qué objeto real se parece:
+            </div>
+
+            <div class="license-icons-strip" id="license-icons-strip"></div>
+          </div>
+
+          <div class="license-actions">
+            <button class="btn btn-primary" onclick="switchPhase('phase3')">
+              🖥️ Volver al Simulador de Escritorio
+            </button>
+            <button class="btn btn-gold" onclick="celebrateLicense()">
+              🎉 ¡Aplausos y Confeti!
+            </button>
+            <button class="btn btn-outline" onclick="resetAll()">
+              🔄 Reiniciar todo
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. BIBLIOTECA DE ÍCONOS NATIVOS DE WINDOWS EN SVG VECTORIAL DETALLADO
+       Sin <defs> ni url(#id) para evitar colisiones de IDs cuando una fase está
+       oculta (display: none). Colores vibrantes de alto contraste para proyector.
+       ========================================================================== */
+    const ICONS = {
+      // 1. Carpeta amarilla (Explorador de archivos)
+      folder: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <!-- Parte trasera con pestaña -->
+          <path d="M10 24 C10 19 14 16 19 16 L39 16 C42 16 44 17 46 20 L51 25 L82 25 C87 25 90 29 90 34 L90 78 C90 83 86 86 81 86 L19 86 C14 86 10 83 10 78 Z" fill="#D97706" stroke="#92400E" stroke-width="2.5"/>
+          <!-- Hojita blanca asomándose -->
+          <rect x="19" y="28" width="62" height="22" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+          <line x1="28" y1="36" x2="64" y2="36" stroke="#3B82F6" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- Solapa frontal luminosa -->
+          <path d="M8 38 C8 34 11 31 15 31 L42 31 L48 37 L85 37 C89 37 92 40 92 44 L89 80 C89 84 85 87 80 87 L19 87 C14 87 11 84 10 80 Z" fill="#FACC15" stroke="#B45309" stroke-width="2.5"/>
+          <path d="M16 44 L84 44" stroke="#FEF9C3" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+      `,
+
+      // 2. Paleta de colores con pincel (Paint)
+      paint: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <!-- Cuerpo de la paleta -->
+          <path d="M50 14 C24 14 10 33 10 54 C10 74 26 88 46 88 C55 88 61 83 61 77 C61 73 58 70 58 66 C58 61 62 58 68 58 L76 58 C86 58 92 50 92 41 C92 25 74 14 50 14 Z" fill="#FDE68A" stroke="#B45309" stroke-width="3"/>
+          <!-- Agujero para el pulgar -->
+          <circle cx="34" cy="68" r="8" fill="#FFFFFF" stroke="#B45309" stroke-width="2.5"/>
+          <!-- Manchas de pintura -->
+          <circle cx="30" cy="42" r="8.5" fill="#EF4444" stroke="#991B1B" stroke-width="1.2"/>
+          <circle cx="48" cy="29" r="8.5" fill="#2563EB" stroke="#1E3A8A" stroke-width="1.2"/>
+          <circle cx="69" cy="34" r="8.5" fill="#10B981" stroke="#065F46" stroke-width="1.2"/>
+          <circle cx="77" cy="48" r="6.5" fill="#9333EA"/>
+          <circle cx="24" cy="56" r="5.5" fill="#F97316"/>
+          <!-- Pincel cruzado -->
+          <g transform="rotate(-38 66 56)">
+            <rect x="61" y="14" width="10" height="44" rx="5" fill="#2563EB" stroke="#1E3A8A" stroke-width="2"/>
+            <rect x="60" y="54" width="12" height="9" rx="2" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>
+            <path d="M60 63 L72 63 L70 76 C68 82 62 84 58 79 C58 74 59 68 60 63 Z" fill="#EC4899" stroke="#9D174D" stroke-width="2"/>
+          </g>
+        </svg>
+      `,
+
+      // 3. Calculadora (pantalla y botones +, -, =)
+      calculator: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <rect x="17" y="8" width="66" height="84" rx="13" fill="#334155" stroke="#0F172A" stroke-width="3"/>
+          <!-- Pantalla LCD -->
+          <rect x="25" y="16" width="50" height="21" rx="5" fill="#BAE6FD" stroke="#0284C7" stroke-width="2.2"/>
+          <text x="70" y="31.5" text-anchor="end" font-family="monospace" font-weight="900" font-size="14" fill="#0C4A6E">4+4</text>
+          <!-- Fila 1 de botones -->
+          <rect x="25" y="43" width="13.5" height="11.5" rx="3" fill="#F8FAFC"/>
+          <rect x="43" y="43" width="13.5" height="11.5" rx="3" fill="#F8FAFC"/>
+          <rect x="61" y="43" width="14" height="11.5" rx="3" fill="#FDE047"/>
+          <text x="68" y="53" text-anchor="middle" font-weight="900" font-size="13" fill="#854D0E">+</text>
+          <!-- Fila 2 de botones -->
+          <rect x="25" y="59" width="13.5" height="11.5" rx="3" fill="#F8FAFC"/>
+          <rect x="43" y="59" width="13.5" height="11.5" rx="3" fill="#F8FAFC"/>
+          <rect x="61" y="59" width="14" height="11.5" rx="3" fill="#FB923C"/>
+          <text x="68" y="68.5" text-anchor="middle" font-weight="900" font-size="14" fill="#FFFFFF">−</text>
+          <!-- Fila 3 con botón = azul destacado -->
+          <rect x="25" y="75" width="13.5" height="10.5" rx="3" fill="#CBD5E1"/>
+          <rect x="43" y="75" width="32" height="10.5" rx="3" fill="#3B82F6"/>
+          <text x="59" y="84" text-anchor="middle" font-weight="900" font-size="13" fill="#FFFFFF">=</text>
+        </svg>
+      `,
+
+      // 4. Papelera de reciclaje
+      recycle: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <!-- Hojitas arrugadas adentro -->
+          <polygon points="30,24 44,14 55,25 36,30" fill="#FEF08A" stroke="#CA8A04" stroke-width="2"/>
+          <polygon points="48,22 65,15 73,27 52,30" fill="#DBEAFE" stroke="#3B82F6" stroke-width="2"/>
+          <!-- Cuerpo del bote -->
+          <path d="M22 28 L78 28 L71 86 C70 90 67 92 63 92 L37 92 C33 92 30 90 29 86 Z" fill="#F1F5F9" stroke="#475569" stroke-width="3"/>
+          <!-- Borde metálico superior -->
+          <ellipse cx="50" cy="28" rx="30" ry="7" fill="#E2E8F0" stroke="#334155" stroke-width="2.8"/>
+          <!-- Líneas verticales suaves del cesto -->
+          <line x1="36" y1="36" x2="39" y2="84" stroke="#CBD5E1" stroke-width="2.5"/>
+          <line x1="64" y1="36" x2="61" y2="84" stroke="#CBD5E1" stroke-width="2.5"/>
+          <!-- Símbolo verde de reciclaje en el frente -->
+          <g transform="translate(50 61)" stroke="#059669" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-9 -4 L0 -14 L9 -4"/>
+            <path d="M11 3 L8 13 L-2 13"/>
+            <path d="M-8 13 L-13 4 L-7 -2"/>
+          </g>
+        </svg>
+      `,
+
+      // 5. Botón X rojo (Cerrar ventana)
+      closeX: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <rect x="10" y="10" width="80" height="80" rx="20" fill="#DC2626" stroke="#991B1B" stroke-width="3.5"/>
+          <rect x="15" y="15" width="70" height="24" rx="12" fill="#FFFFFF" opacity="0.22"/>
+          <line x1="31" y1="31" x2="69" y2="69" stroke="#FFFFFF" stroke-width="11.5" stroke-linecap="round"/>
+          <line x1="69" y1="31" x2="31" y2="69" stroke="#FFFFFF" stroke-width="11.5" stroke-linecap="round"/>
+        </svg>
+      `,
+
+      // 6. Bocina con ondas de sonido (Volumen)
+      speaker: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <!-- Cuerpo de la bocina -->
+          <path d="M14 38 L31 38 L52 20 C55 18 58 20 58 24 L58 76 C58 80 55 82 52 80 L31 62 L14 62 C11 62 9 60 9 57 L9 43 C9 40 11 38 14 38 Z" fill="#2563EB" stroke="#1E3A8A" stroke-width="3" stroke-linejoin="round"/>
+          <rect x="14" y="42" width="14" height="8" rx="3" fill="#93C5FD" opacity="0.65"/>
+          <!-- Ondas de sonido de alto contraste -->
+          <path d="M67 39 C73 44 73 56 67 61" fill="none" stroke="#0EA5E9" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M76 29 C86 39 86 61 76 71" fill="none" stroke="#0284C7" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M85 20 C97 34 97 66 85 80" fill="none" stroke="#1D4ED8" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+      `,
+
+      // 7. Engranaje azul/gris (Configuración / Ajustes)
+      settings: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <path d="M43 10 L57 10 L60 21 C64 22 67 24 70 26 L80 21 L89 30 L84 40 C86 43 88 46 89 50 L90 50 L90 57 L79 60 C78 64 76 67 74 70 L79 80 L70 89 L60 84 C57 86 54 88 50 89 L43 90 L40 79 C36 78 33 76 30 74 L20 79 L11 70 L16 60 C14 57 12 54 11 50 L10 43 L21 40 C22 36 24 33 26 30 L21 20 L30 11 L40 16 C41 15 42 15 43 10 Z" fill="#64748B" stroke="#1E293B" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="50" cy="50" r="24" fill="#94A3B8" stroke="#1E293B" stroke-width="2.5"/>
+          <circle cx="50" cy="50" r="14" fill="#FFFFFF" stroke="#0284C7" stroke-width="4.5"/>
+        </svg>
+      `,
+
+      // 8. Lupa con '+' (Aplicación Lupa / Zoom de Windows)
+      magnifier: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <!-- Mango de la lupa -->
+          <line x1="63" y1="63" x2="87" y2="87" stroke="#1E3A8A" stroke-width="14" stroke-linecap="round"/>
+          <line x1="63" y1="63" x2="87" y2="87" stroke="#3B82F6" stroke-width="7" stroke-linecap="round"/>
+          <!-- Aro y cristal -->
+          <circle cx="43" cy="43" r="30" fill="#E0F2FE" stroke="#1D4ED8" stroke-width="8.5"/>
+          <!-- Signo '+' grande y nítido en el centro (Zoom / Agrandar) -->
+          <line x1="43" y1="27" x2="43" y2="59" stroke="#1D4ED8" stroke-width="8.5" stroke-linecap="round"/>
+          <line x1="27" y1="43" x2="59" y2="43" stroke="#1D4ED8" stroke-width="8.5" stroke-linecap="round"/>
+          <!-- Brillo del cristal -->
+          <path d="M24 29 C27 23 32 20 38 19" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+        </svg>
+      `,
+
+      // 9. Señal de Wi-Fi (Internet)
+      wifi: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <path d="M12 38 C33 17 67 17 88 38" fill="none" stroke="#0EA5E9" stroke-width="10.5" stroke-linecap="round"/>
+          <path d="M25 53 C39 39 61 39 75 53" fill="none" stroke="#0284C7" stroke-width="10.5" stroke-linecap="round"/>
+          <path d="M38 68 C45 61 55 61 62 68" fill="none" stroke="#1D4ED8" stroke-width="10.5" stroke-linecap="round"/>
+          <circle cx="50" cy="82" r="8.5" fill="#1D4ED8"/>
+        </svg>
+      `,
+
+      // 10. Botón Inicio (cuatro cuadritos azules de Windows — "La puerta del Jefe")
+      start: `
+        <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+          <rect x="11" y="11" width="36" height="36" rx="6" fill="#3B82F6" stroke="#1D4ED8" stroke-width="2.5"/>
+          <rect x="53" y="11" width="36" height="36" rx="6" fill="#2563EB" stroke="#1E40AF" stroke-width="2.5"/>
+          <rect x="11" y="53" width="36" height="36" rx="6" fill="#2563EB" stroke="#1E40AF" stroke-width="2.5"/>
+          <rect x="53" y="53" width="36" height="36" rx="6" fill="#1D4ED8" stroke="#1E3A8A" stroke-width="2.5"/>
+          <!-- Brillo sutil superior para volumen visual -->
+          <rect x="15" y="15" width="28" height="7" rx="3" fill="#93C5FD" opacity="0.65"/>
+          <rect x="57" y="15" width="28" height="7" rx="3" fill="#93C5FD" opacity="0.5"/>
+        </svg>
+      `
+    };
+
+    // Ilustraciones expresivas de escenas para apoyar a niños de 1er grado
+    const SCENE_SVGS = {
+      folder: `<svg viewBox="0 0 80 80" width="68" height="68"><rect x="12" y="14" width="34" height="44" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2.5" transform="rotate(-10 29 36)"/><rect x="30" y="20" width="36" height="46" rx="5" fill="#FEF9C3" stroke="#F59E0B" stroke-width="2.5" transform="rotate(8 48 43)"/><circle cx="46" cy="36" r="6" fill="#F97316"/><path d="M36 55 L46 44 L57 55 Z" fill="#10B981"/></svg>`,
+      paint: `<svg viewBox="0 0 80 80" width="68" height="68"><path d="M12 58 A28 28 0 0 1 68 58" fill="none" stroke="#EF4444" stroke-width="6" stroke-linecap="round"/><path d="M19 58 A21 21 0 0 1 61 58" fill="none" stroke="#F59E0B" stroke-width="6" stroke-linecap="round"/><path d="M26 58 A14 14 0 0 1 54 58" fill="none" stroke="#10B981" stroke-width="6" stroke-linecap="round"/><path d="M33 58 A7 7 0 0 1 47 58" fill="none" stroke="#3B82F6" stroke-width="6" stroke-linecap="round"/><circle cx="20" cy="24" r="5" fill="#FDE047"/></svg>`,
+      calculator: `<svg viewBox="0 0 80 80" width="68" height="68"><rect x="8" y="16" width="64" height="48" rx="14" fill="#DBEAFE" stroke="#3B82F6" stroke-width="3"/><text x="40" y="48" text-anchor="middle" font-weight="900" font-size="24" fill="#1E3A8A">4 + 4 = ?</text></svg>`,
+      recycle: `<svg viewBox="0 0 80 80" width="68" height="68"><path d="M25 22 L44 16 L60 28 L55 52 L34 62 L18 46 Z" fill="#F1F5F9" stroke="#64748B" stroke-width="3" stroke-linejoin="round"/><path d="M25 22 L42 38 L60 28 M42 38 L34 62" fill="none" stroke="#94A3B8" stroke-width="2.5"/></svg>`,
+      closeX: `<svg viewBox="0 0 80 80" width="68" height="68"><rect x="20" y="12" width="40" height="58" rx="6" fill="#FEE2E2" stroke="#EF4444" stroke-width="3.5"/><circle cx="51" cy="42" r="4" fill="#B91C1C"/><path d="M8 42 L26 42 M20 35 L27 42 L20 49" fill="none" stroke="#DC2626" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      magnifier: `<svg viewBox="0 0 80 80" width="68" height="68"><text x="12" y="52" font-weight="900" font-size="14" fill="#64748B">a</text><path d="M24 44 L36 44 M32 39 L37 44 L32 49" fill="none" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="58" font-weight="900" font-size="40" fill="#1D4ED8">A</text></svg>`,
+      start: `<svg viewBox="0 0 80 80" width="68" height="68"><rect x="18" y="10" width="44" height="60" rx="8" fill="#2563EB" stroke="#1E3A8A" stroke-width="3"/><rect x="25" y="18" width="13" height="13" rx="3" fill="#93C5FD"/><rect x="42" y="18" width="13" height="13" rx="3" fill="#93C5FD"/><rect x="25" y="35" width="13" height="13" rx="3" fill="#93C5FD"/><rect x="42" y="35" width="13" height="13" rx="3" fill="#93C5FD"/><circle cx="52" cy="56" r="4" fill="#FDE047"/></svg>`,
+      backpack: `<svg viewBox="0 0 80 80" width="52" height="52"><rect x="18" y="22" width="44" height="46" rx="12" fill="#3B82F6" stroke="#1D4ED8" stroke-width="3"/><path d="M28 22 C28 12 52 12 52 22" fill="none" stroke="#1D4ED8" stroke-width="4"/><rect x="26" y="42" width="28" height="18" rx="6" fill="#93C5FD"/></svg>`,
+      artTools: `<svg viewBox="0 0 80 80" width="52" height="52"><rect x="16" y="18" width="12" height="44" rx="4" fill="#EF4444"/><rect x="34" y="14" width="12" height="48" rx="4" fill="#F59E0B"/><rect x="52" y="20" width="12" height="42" rx="4" fill="#10B981"/></svg>`,
+      abacus: `<svg viewBox="0 0 80 80" width="52" height="52"><rect x="12" y="16" width="56" height="48" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="3"/><text x="40" y="48" text-anchor="middle" font-weight="900" font-size="22" fill="#92400E">1 2 3</text></svg>`,
+      trashcan: `<svg viewBox="0 0 80 80" width="52" height="52"><rect x="22" y="24" width="36" height="44" rx="6" fill="#94A3B8" stroke="#475569" stroke-width="3"/><rect x="16" y="18" width="48" height="8" rx="4" fill="#64748B"/></svg>`,
+      exitDoor: `<svg viewBox="0 0 80 80" width="52" height="52"><rect x="22" y="12" width="36" height="56" rx="5" fill="#EF4444" stroke="#991B1B" stroke-width="3"/><circle cx="50" cy="40" r="3.5" fill="#FEF08A"/></svg>`,
+      musicNotes: `<svg viewBox="0 0 80 80" width="52" height="52"><text x="16" y="54" font-size="38">🎵</text></svg>`,
+      wrench: `<svg viewBox="0 0 80 80" width="52" height="52"><text x="18" y="54" font-size="36">🔧</text></svg>`,
+      zoomEye: `<svg viewBox="0 0 80 80" width="52" height="52"><text x="16" y="54" font-size="38">🔎</text></svg>`,
+      wavesAir: `<svg viewBox="0 0 80 80" width="52" height="52"><text x="16" y="54" font-size="38">📡</text></svg>`,
+      bossDoor: `<svg viewBox="0 0 80 80" width="52" height="52"><text x="18" y="54" font-size="38">🚪</text></svg>`
+    };
+
+    /* ==========================================================================
+       2. DATOS PEDAGÓGICOS DE LAS 3 FASES
+       ========================================================================== */
+
+    // Fase 1: Los 10 íconos nativos de Windows
+    const WARMUP_ITEMS = [
+      {
+        id: 'folder',
+        name: 'Carpeta amarilla',
+        analogyArt: 'backpack',
+        analogy: 'Se parece a un folder de tu mochila donde guardas tus hojas.',
+        power: '¡Guarda tus tareas, hojas y dibujos ordenados para que no se pierdan!'
+      },
+      {
+        id: 'paint',
+        name: 'Paint (Pintura)',
+        analogyArt: 'artTools',
+        analogy: 'Se parece a una paleta de colores con pincel de tu clase de arte.',
+        power: '¡Te deja dibujar y pintar en la compu con muchos colores!'
+      },
+      {
+        id: 'calculator',
+        name: 'Calculadora',
+        analogyArt: 'abacus',
+        analogy: 'Se parece a una maquinita de cuentas con números y signos +, −, =.',
+        power: '¡Te ayuda a sumar y restar números súper rápido!'
+      },
+      {
+        id: 'recycle',
+        name: 'Papelera de reciclaje',
+        analogyArt: 'trashcan',
+        analogy: 'Se parece al bote de basura del salón donde van las hojas viejas.',
+        power: '¡Guarda las cosas que ya no te sirven o que decidiste tirar!'
+      },
+      {
+        id: 'closeX',
+        name: 'Botón X (Cerrar)',
+        analogyArt: 'exitDoor',
+        analogy: 'Se parece a una puerta o señal roja de salida.',
+        power: '¡Cierra una ventana y te regresa al Punto de Partida!'
+      },
+      {
+        id: 'speaker',
+        name: 'Bocina (Volumen)',
+        analogyArt: 'musicNotes',
+        analogy: 'Se parece a una bocina por donde sale la música y el sonido.',
+        power: '¡Sirve para subir, bajar o silenciar el volumen de la compu!'
+      },
+      {
+        id: 'settings',
+        name: 'Engranaje (Configuración)',
+        analogyArt: 'wrench',
+        analogy: 'Se parece a una pieza de mecánico o rueda de máquina.',
+        power: '¡Sirve para ajustar y arreglar cómo funciona la computadora!'
+      },
+      {
+        id: 'magnifier',
+        name: 'Lupa con + (Zoom)',
+        analogyArt: 'zoomEye',
+        analogy: 'Se parece a una lupa de detective que agranda las cosas chiquitas.',
+        power: '¡Sirve para HACER ZOOM y ver gigantes las letras o dibujos muy pequeñitos!'
+      },
+      {
+        id: 'wifi',
+        name: 'Wi-Fi (Internet)',
+        analogyArt: 'wavesAir',
+        analogy: 'Se parece a ondas invisibles que viajan por el aire.',
+        power: '¡Conecta la computadora a internet!'
+      },
+      {
+        id: 'start',
+        name: 'La Puerta del Jefe (Inicio)',
+        analogyArt: 'bossDoor',
+        analogy: 'Es la Puerta Principal del Jefe con cuatro cuadritos azules.',
+        power: '¡Es la puerta donde entramos a BUSCAR TODO: tareas, imágenes y programas!'
+      }
+    ];
+
+    // Fase 2: 6 misiones progresivas (consistencia total: Lupa = Zoom, Inicio = Buscar todo)
+    const MISSIONS = [
+      {
+        id: 'm1',
+        scene: 'folder',
+        question: 'Necesito guardar mis hojas y dibujos ordenados para que no se pierdan. ¿Qué dibujo me sirve?',
+        answer: 'folder',
+        options: ['folder', 'paint', 'recycle', 'speaker'],
+        hint: 'Ese sirve para otra cosa... busca el dibujo amarillo que parece un folder de mochila.',
+        successMsg: '¡Exacto! La carpeta amarilla guarda tus tareas, hojas y dibujos ordenados.'
+      },
+      {
+        id: 'm2',
+        scene: 'paint',
+        question: 'Quiero pintar un dibujo con muchos colores y pinceles. ¿Cuál dibujo tiene esa pista?',
+        answer: 'paint',
+        options: ['calculator', 'paint', 'closeX', 'folder'],
+        hint: '¡Casi! Fíjate bien: busca el dibujo que tiene manchas de colores y un pincel.',
+        successMsg: '¡Muy bien! La paleta con pincel nos abre el taller de pintura.'
+      },
+      {
+        id: 'm3',
+        scene: 'calculator',
+        question: 'Quiero saber cuánto es 4 + 4 sin contar con los dedos. ¿Qué dibujo me ayuda con números?',
+        answer: 'calculator',
+        options: ['recycle', 'speaker', 'calculator', 'paint'],
+        hint: 'Buen intento... busca el dibujo con números y signos de suma (+) y resta (−).',
+        successMsg: '¡Genial! La maquinita de cuentas resuelve sumas y restas al instante.'
+      },
+      {
+        id: 'm4',
+        scene: 'closeX',
+        question: 'Ya terminé y quiero cerrar la ventana para volver al Punto de Partida. ¿Qué dibujo presiono?',
+        answer: 'closeX',
+        options: ['closeX', 'paint', 'folder', 'recycle'],
+        hint: 'Sigue buscando... la señal de salida es un cuadrito rojo con una gran X blanca.',
+        successMsg: '¡Perfecto! La X roja cierra la ventana para regresar al Punto de Partida.'
+      },
+      {
+        id: 'm5',
+        scene: 'magnifier',
+        question: 'Hay una letra o un dibujo súper pequeñito en la pantalla y necesitas acercarlo para verlo gigante. ¿Qué dibujo hace ZOOM?',
+        answer: 'magnifier',
+        options: ['start', 'magnifier', 'settings', 'calculator'],
+        hint: '¡Pista visual! Busca la lupa que tiene un signo de más (+) en el cristal para agrandar las cosas.',
+        successMsg: '¡Súper vista! La Lupa con + hace ZOOM para ver gigantes las cosas muy pequeñitas.'
+      },
+      {
+        id: 'm6',
+        scene: 'start',
+        question: 'Necesitas buscar tus tareas, imágenes o abrir una herramienta desde el lugar principal donde siempre buscamos todo. ¿Qué dibujo tocas?',
+        answer: 'start',
+        options: ['magnifier', 'recycle', 'speaker', 'start'],
+        hint: 'Recuerda lo que ya dominan: buscamos TODO desde la Puerta del Jefe (los 4 cuadritos azules).',
+        successMsg: '¡Excelente navegante! Desde La Puerta del Jefe buscamos tareas, imágenes y programas.'
+      }
+    ];
+
+    // Fase 3: 4 retos sorpresa de transferencia en el Escritorio Simulado
+    const SIM_CHALLENGES = [
+      {
+        id: 's1',
+        target: 'speaker',
+        prompt: 'El volumen está demasiado alto. ¡Encuentra en la barra de abajo el dibujo del sonido y dale clic!',
+        hint: 'Mira la esquina de abajo a la derecha: busca el dibujo que parece una bocina con ondas.',
+        success: '¡Lo lograste! Tocaste la bocina y bajaste el volumen de la compu.'
+      },
+      {
+        id: 's2',
+        target: 'magnifier',
+        prompt: '¡Mira! Apareció un insecto diminuto en el escritorio y necesitamos acercarlo para verlo gigante. ¿Qué dibujo hace ZOOM?',
+        hint: 'Busca la Lupa con el signo de más (+) en el escritorio o en la barra de abajo para hacer ZOOM.',
+        success: '¡Guau, qué grande se ve ahora! La Lupa con + hizo ZOOM para agrandar la catarina.'
+      },
+      {
+        id: 's3',
+        target: 'settings',
+        prompt: 'Queremos revisar las piezas para ajustar y arreglar la computadora. ¿Qué dibujo parece una pieza de mecánico?',
+        hint: 'Mira en la esquina de abajo a la derecha: busca la rueda con dientitos como pieza de máquina.',
+        success: '¡Brillante! El engranaje abre Configuración para ajustar cómo funciona la compu.'
+      },
+      {
+        id: 's4',
+        target: 'start',
+        prompt: 'Ahora quieres buscar tus tareas, imágenes o programas desde el lugar principal que ya conoces. ¿Dónde está la Puerta del Jefe?',
+        hint: 'Mira en la esquina de abajo a la izquierda: son los cuatro cuadritos azules de La Puerta del Jefe.',
+        success: '¡Misión cumplida! Abriste La Puerta del Jefe para buscar tareas, imágenes y programas.'
+      }
+    ];
+
+    // Descripciones amigables cuando hacen clic en otro ícono del simulador
+    const SIM_ICON_DESC = {
+      recycle: 'la Papelera (para cosas viejas)',
+      folder: 'la Carpeta amarilla (para guardar tareas y dibujos)',
+      paint: 'Paint (la paleta para pintar)',
+      calculator: 'la Calculadora (para hacer cuentas)',
+      wifi: 'la señal de Wi-Fi (para conectar a internet)',
+      speaker: 'la Bocina (para subir o bajar el volumen)',
+      magnifier: 'la Lupa con + (para hacer ZOOM y agrandar cosas pequeñitas)',
+      settings: 'el Engranaje (para ajustar y arreglar la compu)',
+      start: 'La Puerta del Jefe (para buscar tareas, imágenes y programas)'
+    };
+
+    /* ==========================================================================
+       3. ESTADO GLOBAL DE LA APLICACIÓN
+       ========================================================================== */
+    const state = {
+      currentPhase: 'phase1',
+      soundEnabled: true,
+      // Fase 1
+      warmupExplored: new Set(),
+      warmupIndex: 0,
+      analogyOpen: false,
+      powerOpen: false,
+      // Fase 2
+      missionIndex: 0,
+      missionsSolved: new Set(),
+      missionLocked: false,
+      // Fase 3
+      simIndex: 0,
+      simSolved: new Set(),
+      simStepCompleted: false,
+      zoomLevel: 200
+    };
+
+    /* ==========================================================================
+       4. MOTOR DE AUDIO SINTETIZADO (WEB AUDIO API) + LECTURA EN VOZ ALTA
+       ========================================================================== */
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration, type = 'sine', delay = 0, gainVal = 0.16) {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        // Silenciar errores si el navegador restringe audio
+      }
+    }
+
+    const SFX = {
+      pop() {
+        playTone(540, 0.09, 'sine', 0, 0.12);
+        playTone(720, 0.08, 'triangle', 0.04, 0.08);
+      },
+      reveal() {
+        playTone(523.25, 0.14, 'triangle', 0, 0.14);
+        playTone(659.25, 0.14, 'triangle', 0.07, 0.14);
+        playTone(783.99, 0.22, 'sine', 0.14, 0.16);
+      },
+      success() {
+        playTone(523.25, 0.15, 'triangle', 0, 0.17);
+        playTone(659.25, 0.15, 'triangle', 0.09, 0.17);
+        playTone(783.99, 0.16, 'triangle', 0.18, 0.18);
+        playTone(1046.5, 0.38, 'sine', 0.27, 0.2);
+      },
+      retry() {
+        playTone(310, 0.16, 'sine', 0, 0.12);
+        playTone(255, 0.22, 'sine', 0.11, 0.11);
+      },
+      fanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const times = [0, 0.11, 0.22, 0.34, 0.50, 0.62];
+        const durs  = [0.14, 0.14, 0.14, 0.18, 0.12, 0.55];
+        notes.forEach((n, i) => playTone(n, durs[i], 'triangle', times[i], 0.18));
+      }
+    };
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.textContent = state.soundEnabled ? '🔊' : '🔇';
+      btn.classList.toggle('muted', !state.soundEnabled);
+      if (state.soundEnabled) SFX.pop();
+    }
+
+    function speakText(text, btnEl) {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'es-MX';
+        utter.rate = 0.92;
+        utter.pitch = 1.05;
+
+        const voices = window.speechSynthesis.getVoices();
+        const esVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('es'));
+        if (esVoice) utter.voice = esVoice;
+
+        if (btnEl) {
+          btnEl.classList.add('speaking');
+          utter.onend = () => btnEl.classList.remove('speaking');
+          utter.onerror = () => btnEl.classList.remove('speaking');
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Fallback silencioso si SpeechSynthesis no está disponible
+      }
+    }
+
+    function stopSpeech() {
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (e) {}
+      document.querySelectorAll('.btn-speak.speaking').forEach(btn => btn.classList.remove('speaking'));
+    }
+
+    function toggleFullscreen() {
+      SFX.pop();
+      try {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen();
+        }
+      } catch (e) {
+        // Algunos entornos embebidos restringen pantalla completa
+      }
+    }
+
+    /* ==========================================================================
+       5. SISTEMA DE CONFETI LIGERO EN CANVAS
+       ========================================================================== */
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfetti);
+    resizeConfetti();
+
+    function launchConfetti(count = 75) {
+      const colors = ['#F59E0B', '#3B82F6', '#10B981', '#EC4899', '#8B5CF6', '#FACC15'];
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * confettiCanvas.width,
+          y: -15 - Math.random() * 140,
+          w: 8 + Math.random() * 8,
+          h: 6 + Math.random() * 10,
+          vx: (Math.random() - 0.5) * 5,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1
+        });
+      }
+      if (!confettiAnimId) animateConfetti();
+    }
+
+    function animateConfetti() {
+      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiPieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.rot += p.vRot;
+        if (p.y > confettiCanvas.height * 0.85) p.life -= 0.03;
+
+        cCtx.save();
+        cCtx.globalAlpha = Math.max(0, p.life);
+        cCtx.translate(p.x, p.y);
+        cCtx.rotate(p.rot);
+        cCtx.fillStyle = p.color;
+        cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cCtx.restore();
+      });
+
+      confettiPieces = confettiPieces.filter(p => p.life > 0 && p.y < confettiCanvas.height + 40);
+      if (confettiPieces.length > 0) {
+        confettiAnimId = requestAnimationFrame(animateConfetti);
+      } else {
+        confettiAnimId = null;
+      }
+    }
+
+    /* ==========================================================================
+       6. NAVEGACIÓN ENTRE FASES Y PROGRESO DE ESTRELLAS
+       ========================================================================== */
+    function updateStarsUI() {
+      const totalStars = state.missionsSolved.size + state.simSolved.size;
+      const maxStars = MISSIONS.length + SIM_CHALLENGES.length; // 10
+      document.getElementById('star-count-text').textContent = `${totalStars} / ${maxStars}`;
+      document.getElementById('star-bar-fill').style.width = `${(totalStars / maxStars) * 100}%`;
+      document.getElementById('license-star-summary').textContent = `${totalStars} de ${maxStars} Estrellas Ganadas`;
+
+      const licenseTab = document.getElementById('tab-license');
+      licenseTab.classList.toggle('ready', totalStars >= maxStars);
+    }
+
+    function switchPhase(phaseId) {
+      stopSpeech();
+      SFX.pop();
+      state.currentPhase = phaseId;
+
+      document.querySelectorAll('.phase').forEach(el => el.classList.remove('active'));
+      document.getElementById(phaseId).classList.add('active');
+
+      document.querySelectorAll('.nav-tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.phase === phaseId);
+      });
+
+      if (phaseId === 'phase2') {
+        renderMission();
+      } else if (phaseId === 'phase3') {
+        renderSimChallenge();
+      } else if (phaseId === 'phase4') {
+        celebrateLicense();
+      }
+    }
+
+    /* ==========================================================================
+       7. LÓGICA DE FASE 1: CALENTAMIENTO
+       ========================================================================== */
+    function renderWarmupGrid() {
+      const grid = document.getElementById('warmup-grid');
+      grid.innerHTML = '';
+      WARMUP_ITEMS.forEach((item, idx) => {
+        const explored = state.warmupExplored.has(item.id);
+        const card = document.createElement('button');
+        card.className = `warmup-card${explored ? ' explored' : ''}`;
+        card.onclick = () => openWarmupViewer(idx);
+        card.innerHTML = `
+          <div class="warmup-badge">✓</div>
+          <div class="warmup-icon-wrap">${ICONS[item.id]}</div>
+          <div class="warmup-label">${explored ? '¡Descubierto!' : `Dibujo ${idx + 1}`}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function openWarmupViewer(index) {
+      SFX.pop();
+      state.warmupIndex = index;
+      state.analogyOpen = false;
+      state.powerOpen = false;
+
+      document.getElementById('warmup-grid').style.display = 'none';
+      document.getElementById('warmup-header').style.display = 'none';
+      document.getElementById('warmup-viewer').classList.add('open');
+
+      renderWarmupViewerContent();
+    }
+
+    function closeWarmupViewer() {
+      stopSpeech();
+      SFX.pop();
+      document.getElementById('warmup-viewer').classList.remove('open');
+      document.getElementById('warmup-grid').style.display = 'grid';
+      document.getElementById('warmup-header').style.display = 'block';
+      renderWarmupGrid();
+    }
+
+    function renderWarmupViewerContent() {
+      const item = WARMUP_ITEMS[state.warmupIndex];
+      document.getElementById('viewer-counter').textContent = `Dibujo ${state.warmupIndex + 1} de ${WARMUP_ITEMS.length}`;
+      document.getElementById('viewer-icon-container').innerHTML = ICONS[item.id];
+      document.getElementById('analogy-art').innerHTML = SCENE_SVGS[item.analogyArt];
+      document.getElementById('analogy-text').textContent = item.analogy;
+      document.getElementById('power-text').textContent = item.power;
+
+      const boxA = document.getElementById('box-analogy');
+      const boxP = document.getElementById('box-power');
+      boxA.className = 'reveal-box';
+      boxP.className = 'reveal-box';
+
+      const nextBtn = document.getElementById('btn-warmup-next');
+      if (state.warmupIndex === WARMUP_ITEMS.length - 1) {
+        nextBtn.textContent = '¡Ir a las Misiones! →';
+      } else {
+        nextBtn.textContent = 'Siguiente dibujo ▶';
+      }
+    }
+
+    function revealAnalogy() {
+      SFX.reveal();
+      state.analogyOpen = true;
+      const boxA = document.getElementById('box-analogy');
+      boxA.classList.add('is-open', 'revealed-analogy');
+    }
+
+    function revealPower() {
+      SFX.success();
+      state.powerOpen = true;
+      const item = WARMUP_ITEMS[state.warmupIndex];
+      state.warmupExplored.add(item.id);
+
+      const boxP = document.getElementById('box-power');
+      boxP.classList.add('is-open', 'revealed-power');
+      launchConfetti(35);
+    }
+
+    function stepWarmup(dir) {
+      stopSpeech();
+      if (dir === 1 && state.warmupIndex === WARMUP_ITEMS.length - 1) {
+        closeWarmupViewer();
+        switchPhase('phase2');
+        return;
+      }
+      const nextIdx = (state.warmupIndex + dir + WARMUP_ITEMS.length) % WARMUP_ITEMS.length;
+      openWarmupViewer(nextIdx);
+    }
+
+    function speakWarmupCurrent() {
+      const item = WARMUP_ITEMS[state.warmupIndex];
+      let text = 'Observen este dibujo de la computadora. ¿A qué objeto de la vida real se parece?';
+      if (state.powerOpen) {
+        text = `${item.analogy} Su superpoder: ${item.power}`;
+      } else if (state.analogyOpen) {
+        text = item.analogy;
+      }
+      speakText(text, document.getElementById('btn-speak-warmup'));
+    }
+
+    /* ==========================================================================
+       8. LÓGICA DE FASE 2: MISIONES DE DETECTIVES (6 RONDAS)
+       ========================================================================== */
+    function renderMission() {
+      const m = MISSIONS[state.missionIndex];
+      state.missionLocked = false;
+
+      // Indicador de puntos
+      const dotsEl = document.getElementById('mission-dots');
+      dotsEl.innerHTML = '';
+      MISSIONS.forEach((item, idx) => {
+        const dot = document.createElement('div');
+        dot.className = 'm-dot';
+        if (state.missionsSolved.has(item.id)) dot.classList.add('done');
+        if (idx === state.missionIndex) dot.classList.add('current');
+        dotsEl.appendChild(dot);
+      });
+
+      document.getElementById('mission-badge-num').textContent = `MISIÓN ${state.missionIndex + 1} DE ${MISSIONS.length}`;
+      document.getElementById('mission-question').textContent = m.question;
+      document.getElementById('mission-scene').innerHTML = SCENE_SVGS[m.scene];
+
+      // Opciones
+      const grid = document.getElementById('options-grid');
+      grid.innerHTML = '';
+      m.options.forEach((iconKey, idx) => {
+        const card = document.createElement('button');
+        card.className = 'option-card';
+        card.id = `opt-card-${idx}`;
+        card.onclick = () => checkMissionAnswer(iconKey, idx);
+        card.innerHTML = `
+          <div class="key-hint">${idx + 1}</div>
+          <div class="option-svg-box">${ICONS[iconKey]}</div>
+        `;
+        grid.appendChild(card);
+      });
+
+      // Reiniciar barra de feedback
+      const fb = document.getElementById('mission-feedback');
+      fb.className = 'feedback-bar';
+      document.getElementById('mission-feedback-msg').innerHTML = `
+        <span>🕵️‍♀️</span>
+        <span>Elijan el dibujo correcto haciendo clic o presionando las teclas 1, 2, 3 o 4.</span>
+      `;
+      document.getElementById('mission-next-wrap').innerHTML = '';
+    }
+
+    function checkMissionAnswer(selectedKey, cardIdx) {
+      if (state.missionLocked) return;
+      const m = MISSIONS[state.missionIndex];
+      const card = document.getElementById(`opt-card-${cardIdx}`);
+      const fb = document.getElementById('mission-feedback');
+      const fbMsg = document.getElementById('mission-feedback-msg');
+      const nextWrap = document.getElementById('mission-next-wrap');
+
+      if (selectedKey === m.answer) {
+        // ¡Acierto!
+        state.missionLocked = true;
+        state.missionsSolved.add(m.id);
+        updateStarsUI();
+        SFX.success();
+        launchConfetti(65);
+
+        document.querySelectorAll('.option-card').forEach((el, i) => {
+          el.classList.add('locked');
+          if (i === cardIdx) el.classList.add('correct');
+          else el.classList.add('dimmed');
+        });
+
+        fb.className = 'feedback-bar is-success';
+        fbMsg.innerHTML = `<span>🌟</span><span>${m.successMsg}</span>`;
+
+        const isLast = state.missionIndex === MISSIONS.length - 1;
+        nextWrap.innerHTML = isLast
+          ? `<button class="btn btn-purple" onclick="switchPhase('phase3')">🖥️ ¡Ir al Escritorio Misterioso! →</button>`
+          : `<button class="btn btn-success" onclick="nextMission()">Siguiente Misión →</button>`;
+      } else {
+        // Reintento amable sin castigo
+        SFX.retry();
+        card.classList.remove('wiggle');
+        void card.offsetWidth; // Reiniciar animación
+        card.classList.add('wiggle');
+
+        fb.className = 'feedback-bar is-hint';
+        fbMsg.innerHTML = `<span>💡</span><span>${m.hint}</span>`;
+      }
+    }
+
+    function nextMission() {
+      stopSpeech();
+      SFX.pop();
+      if (state.missionIndex < MISSIONS.length - 1) {
+        state.missionIndex++;
+        renderMission();
+      } else {
+        switchPhase('phase3');
+      }
+    }
+
+    function speakMission() {
+      const m = MISSIONS[state.missionIndex];
+      speakText(m.question, document.getElementById('btn-speak-mission'));
+    }
+
+    /* ==========================================================================
+       9. LÓGICA DE FASE 3: SIMULADOR DE ESCRITORIO WINDOWS
+       ========================================================================== */
+    function initSimulatorIcons() {
+      // Poblar SVGs del escritorio
+      document.getElementById('desk-svg-recycle').innerHTML = ICONS.recycle;
+      document.getElementById('desk-svg-folder').innerHTML = ICONS.folder;
+      document.getElementById('desk-svg-paint').innerHTML = ICONS.paint;
+      document.getElementById('desk-svg-calculator').innerHTML = ICONS.calculator;
+      document.getElementById('desk-svg-magnifier').innerHTML = ICONS.magnifier;
+
+      // Poblar SVGs de la barra de tareas
+      const tbIds = ['start', 'folder', 'paint', 'magnifier', 'wifi', 'speaker', 'settings'];
+      tbIds.forEach(id => {
+        const el = document.getElementById(`tb-${id}`);
+        if (el) el.innerHTML = ICONS[id];
+      });
+
+      // Poblar SVGs dentro de los flyouts
+      document.getElementById('flyout-speaker-svg').innerHTML = ICONS.speaker;
+      document.getElementById('flyout-mag-svg').innerHTML = ICONS.magnifier;
+      document.getElementById('flyout-gear-svg').innerHTML = ICONS.settings;
+
+      // Accesos visuales en "La Puerta del Jefe": Tareas, Imágenes y Programas
+      const startGrid = document.getElementById('start-menu-grid');
+      const startApps = [
+        { id: 'folder', label: '📁 Tareas' },
+        { id: 'paint', label: '🖼️ Imágenes' },
+        { id: 'calculator', label: '🧩 Programas' }
+      ];
+      startGrid.innerHTML = startApps.map(a => `
+        <div class="start-tile">
+          <div style="width:42px; height:42px;">${ICONS[a.id]}</div>
+          <span>${a.label}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderSimChallenge() {
+      closeAllFlyouts();
+      hideDesktopToast();
+      state.simStepCompleted = false;
+
+      const ch = SIM_CHALLENGES[state.simIndex];
+      document.getElementById('sim-step-tag').textContent = `RETO ${state.simIndex + 1} DE ${SIM_CHALLENGES.length}`;
+      document.getElementById('sim-prompt-text').textContent = ch.prompt;
+
+      // Resaltar suavemente el insecto diminuto durante el Reto 2 (Lupa Zoom)
+      const bugSpot = document.getElementById('tiny-bug-spot');
+      const bugCaption = document.getElementById('tiny-bug-caption');
+      bugSpot.classList.remove('zoomed');
+      bugSpot.style.transform = '';
+      bugSpot.classList.toggle('highlight-hint', ch.target === 'magnifier');
+      bugCaption.style.opacity = ch.target === 'magnifier' ? '1' : '0.65';
+
+      const nextBtn = document.getElementById('btn-sim-next');
+      nextBtn.style.display = 'none';
+
+      // Mostrar check en los botones ya superados
+      SIM_CHALLENGES.forEach(item => {
+        const btn = document.getElementById(`tb-${item.target}`);
+        if (btn) btn.classList.toggle('solved-pulse', state.simSolved.has(item.id));
+      });
+    }
+
+    function handleSimClick(iconId) {
+      const ch = SIM_CHALLENGES[state.simIndex];
+      closeAllFlyouts();
+
+      if (iconId === ch.target) {
+        // ¡Acertó el reto de transferencia!
+        state.simSolved.add(ch.id);
+        state.simStepCompleted = true;
+        updateStarsUI();
+        SFX.success();
+        launchConfetti(60);
+
+        const tbBtn = document.getElementById(`tb-${iconId}`);
+        if (tbBtn) tbBtn.classList.add('solved-pulse');
+
+        // Animar el flyout correspondiente para que el ícono cobre vida
+        triggerSimFlyout(iconId);
+        showDesktopToast('🌟', ch.success, true);
+
+        const nextBtn = document.getElementById('btn-sim-next');
+        nextBtn.style.display = 'inline-flex';
+        if (state.simIndex === SIM_CHALLENGES.length - 1) {
+          nextBtn.textContent = '🏅 ¡Entregar Licencia! →';
+          nextBtn.className = 'btn btn-gold';
+        } else {
+          nextBtn.textContent = 'Siguiente Reto →';
+          nextBtn.className = 'btn btn-success';
+        }
+      } else {
+        // Reintento amable con explicación de qué ícono tocaron
+        SFX.retry();
+        const desc = SIM_ICON_DESC[iconId] || 'ese dibujo';
+        showDesktopToast('💡', `Tocaste ${desc}. ${ch.hint}`, false);
+      }
+    }
+
+    function triggerSimFlyout(iconId) {
+      if (iconId === 'speaker') {
+        const fly = document.getElementById('flyout-speaker');
+        const fill = document.getElementById('volume-fill');
+        const pct = document.getElementById('volume-percent');
+        fill.style.transition = 'none';
+        fill.style.width = '95%';
+        pct.textContent = '95%';
+        fly.classList.add('open');
+        setTimeout(() => {
+          fill.style.transition = 'width 1s ease';
+          fill.style.width = '30%';
+          pct.textContent = '30%';
+        }, 120);
+      } else if (iconId === 'magnifier') {
+        state.zoomLevel = 200;
+        document.getElementById('mag-pct-text').textContent = '200%';
+        document.getElementById('flyout-magnifier').classList.add('open');
+        const bugSpot = document.getElementById('tiny-bug-spot');
+        const bugCaption = document.getElementById('tiny-bug-caption');
+        bugSpot.classList.remove('highlight-hint');
+        bugSpot.classList.add('zoomed');
+        bugSpot.style.transform = 'scale(4.2)';
+        bugCaption.style.opacity = '0';
+      } else if (iconId === 'settings') {
+        document.getElementById('flyout-settings').classList.add('open');
+      } else if (iconId === 'start') {
+        document.getElementById('flyout-start').classList.add('open');
+      }
+    }
+
+    function adjustZoom(delta) {
+      SFX.pop();
+      state.zoomLevel = Math.max(100, Math.min(300, state.zoomLevel + delta));
+      document.getElementById('mag-pct-text').textContent = `${state.zoomLevel}%`;
+      const bugSpot = document.getElementById('tiny-bug-spot');
+      const scaleVal = state.zoomLevel === 100 ? 1 : (state.zoomLevel / 100) * 2.1;
+      bugSpot.style.transform = `scale(${scaleVal})`;
+    }
+
+    function closeAllFlyouts() {
+      document.querySelectorAll('.win-flyout').forEach(el => el.classList.remove('open'));
+      const bugSpot = document.getElementById('tiny-bug-spot');
+      const bugCaption = document.getElementById('tiny-bug-caption');
+      if (bugSpot) {
+        bugSpot.classList.remove('zoomed');
+        bugSpot.style.transform = '';
+      }
+      if (bugCaption) {
+        const ch = SIM_CHALLENGES[state.simIndex];
+        bugCaption.style.opacity = ch && ch.target === 'magnifier' ? '1' : '0.65';
+      }
+    }
+
+    function showDesktopToast(emoji, text, isWin) {
+      const toast = document.getElementById('desktop-toast');
+      document.getElementById('desktop-toast-emoji').textContent = emoji;
+      document.getElementById('desktop-toast-text').textContent = text;
+      toast.className = `desktop-toast show${isWin ? ' toast-win' : ''}`;
+    }
+
+    function hideDesktopToast() {
+      document.getElementById('desktop-toast').className = 'desktop-toast';
+    }
+
+    function nextSimChallenge() {
+      stopSpeech();
+      SFX.pop();
+      if (state.simIndex < SIM_CHALLENGES.length - 1) {
+        state.simIndex++;
+        renderSimChallenge();
+      } else {
+        switchPhase('phase4');
+      }
+    }
+
+    function speakSimChallenge() {
+      const ch = SIM_CHALLENGES[state.simIndex];
+      speakText(ch.prompt, document.getElementById('btn-speak-sim'));
+    }
+
+    /* ==========================================================================
+       10. PANTALLA FINAL: LICENCIA DE NAVEGANTE VISUAL Y REINICIO
+       ========================================================================== */
+    function renderLicenseIcons() {
+      const strip = document.getElementById('license-icons-strip');
+      const allKeys = ['folder', 'paint', 'calculator', 'recycle', 'closeX', 'speaker', 'magnifier', 'settings', 'wifi', 'start'];
+      strip.innerHTML = allKeys.map(k => `<div class="license-mini-icon">${ICONS[k]}</div>`).join('');
+    }
+
+    function celebrateLicense() {
+      updateStarsUI();
+      SFX.fanfare();
+      launchConfetti(110);
+    }
+
+    function resetAll() {
+      stopSpeech();
+      SFX.pop();
+      state.warmupExplored.clear();
+      state.warmupIndex = 0;
+      state.missionIndex = 0;
+      state.missionsSolved.clear();
+      state.missionLocked = false;
+      state.simIndex = 0;
+      state.simSolved.clear();
+      state.simStepCompleted = false;
+      state.zoomLevel = 200;
+
+      closeAllFlyouts();
+      updateStarsUI();
+      closeWarmupViewer();
+      renderWarmupGrid();
+      switchPhase('phase1');
+    }
+
+    /* ==========================================================================
+       11. ATAJOS DE TECLADO PARA EL DOCENTE (1, 2, 3, 4 Y ENTER/ESPACIO)
+       ========================================================================== */
+    document.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (state.currentPhase === 'phase2') {
+        if (['1', '2', '3', '4'].includes(e.key) && !state.missionLocked) {
+          const idx = parseInt(e.key, 10) - 1;
+          const m = MISSIONS[state.missionIndex];
+          if (m && m.options[idx]) {
+            checkMissionAnswer(m.options[idx], idx);
+          }
+        } else if ((e.key === 'Enter' || e.key === ' ') && state.missionLocked) {
+          e.preventDefault();
+          nextMission();
+        }
+      } else if (state.currentPhase === 'phase3') {
+        if ((e.key === 'Enter' || e.key === ' ') && state.simStepCompleted) {
+          e.preventDefault();
+          nextSimChallenge();
+        }
+      }
+    });
+
+    /* ==========================================================================
+       12. INICIALIZACIÓN AL CARGAR LA PÁGINA
+       ========================================================================== */
+    window.onload = function () {
+      renderWarmupGrid();
+      initSimulatorIcons();
+      renderLicenseIcons();
+      updateStarsUI();
+    };
+  </script>
+</body>
+</html>
